@@ -1,0 +1,9 @@
+{
+  "maxContextTokens": 200000,
+  "bytesPerToken": 3.8,
+  "warnPercent": 70,
+  "urgentPercent": 85,
+  "warnSteps": 240,
+  "urgentSteps": 340,
+  "language": "zh"
+}

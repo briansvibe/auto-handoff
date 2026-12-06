@@ -1,0 +1,11 @@
+{
+  "auto-handoff-waterline": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./core/waterline.cjs --host antigravity",
+        "timeout": 5
+      }
+    ]
+  }
+}

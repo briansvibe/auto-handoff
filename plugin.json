@@ -1,0 +1,16 @@
+{
+  "name": "auto-handoff",
+  "displayName": "Auto Handoff",
+  "version": "1.0.0",
+  "description": "Monitor conversation context waterline automatically and prepare a clean cross-agent HANDOFF.md + new-chat opener in one command.",
+  "author": {
+    "name": "briansvibe",
+    "url": "https://github.com/briansvibe"
+  },
+  "repository": "https://github.com/briansvibe/auto-handoff",
+  "suggestedPrompts": [
+    "交接一下，帮我更新 HANDOFF.md 并生成新聊天框开场白",
+    "Handoff this session and generate a resume prompt for a fresh chat",
+    "检查一下当前对话进度，准备换一个新窗口继续"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.codex/auto-handoff/core/waterline.cjs --host codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

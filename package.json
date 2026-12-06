@@ -1,0 +1,36 @@
+{
+  "name": "auto-handoff",
+  "version": "1.0.0",
+  "description": "Cross-agent context waterline monitor and one-click session handoff plugin for Antigravity, Claude Code, and Codex CLI.",
+  "license": "MIT",
+  "author": "briansvibe",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/briansvibe/auto-handoff.git"
+  },
+  "homepage": "https://github.com/briansvibe/auto-handoff#readme",
+  "bugs": {
+    "url": "https://github.com/briansvibe/auto-handoff/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "install:antigravity": "node scripts/install.mjs --target antigravity",
+    "install:claude": "node scripts/install.mjs --target claude",
+    "install:codex": "node scripts/install.mjs --target codex",
+    "install:all": "node scripts/install.mjs --target all",
+    "uninstall:all": "node scripts/install.mjs --target all --uninstall"
+  },
+  "keywords": [
+    "antigravity",
+    "claude-code",
+    "codex",
+    "handoff",
+    "context-management",
+    "agent-skill",
+    "hooks"
+  ]
+}
