@@ -17,7 +17,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "test": "node --test tests",
+    "test": "node --test tests/waterline.test.mjs",
     "install:antigravity": "node scripts/install.mjs --target antigravity",
     "install:claude": "node scripts/install.mjs --target claude",
     "install:codex": "node scripts/install.mjs --target codex",
