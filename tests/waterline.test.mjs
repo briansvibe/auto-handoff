@@ -146,6 +146,166 @@ test('Fail-open: malformed stdin and missing transcript never crash', () => {
   assert.deepEqual(outMissing, {});
 });
 
+test('Compact lifecycle: 0/2 -> 1/2 -> 2/2 via /compact command, then recommends handoff', () => {
+  const tmp = makeTempDir('auto-handoff-compact-');
+  const stateDir = path.join(tmp, 'state');
+  const env = {
+    AUTO_HANDOFF_STATE_DIR: stateDir,
+    AUTO_HANDOFF_MAX_TOKENS: '1000',
+    AUTO_HANDOFF_WARN_PCT: '70',
+    AUTO_HANDOFF_URGENT_PCT: '85',
+    AUTO_HANDOFF_MAX_COMPACTS: '2',
+    AUTO_HANDOFF_LANG: 'zh',
+  };
+
+  // Cycle 0 (0/2): ~75% -> recommends /compact with focus placeholder & shows 0/2
+  const t1 = writeSizedTranscript(tmp, 'c1.jsonl', 2850, 20);
+  const out0 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'compact-sess-1',
+    transcriptPath: t1,
+    initialNumSteps: 20,
+  }, env);
+  assert.equal(out0.injectSteps.length, 1);
+  assert.match(out0.injectSteps[0].systemMessage.systemMessage, /已压缩 0\/2/);
+  assert.match(out0.injectSteps[0].systemMessage.systemMessage, /\/compact 重点保留：/);
+
+  // User runs /compact (1st time) -> silent, count becomes 1, baseline resets
+  const outCmd1 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'compact-sess-1',
+    transcriptPath: t1,
+    prompt: '/compact 重点保留：重构方案与测试清单',
+    initialNumSteps: 21,
+  }, env);
+  assert.deepEqual(outCmd1, {});
+
+  // Immediately after 1st compact on append-only transcript -> carryover ~10% -> silent
+  const outAfter1 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'compact-sess-1',
+    transcriptPath: t1,
+    initialNumSteps: 22,
+  }, env);
+  assert.deepEqual(outAfter1, {});
+
+  // Cycle 1 (1/2): append ~2470 bytes (65% new + 10% carryover = ~75%) -> reminds with 1/2 & /compact
+  const t2 = writeSizedTranscript(tmp, 'c2.jsonl', 2850 + 2470, 35);
+  const out1 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'compact-sess-1',
+    transcriptPath: t2,
+    initialNumSteps: 35,
+  }, env);
+  assert.equal(out1.injectSteps.length, 1);
+  assert.match(out1.injectSteps[0].systemMessage.systemMessage, /已压缩 1\/2/);
+  assert.match(out1.injectSteps[0].systemMessage.systemMessage, /\/compact 重点保留：/);
+
+  // User runs /compact (2nd time) -> silent, count becomes 2, baseline resets
+  const outCmd2 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'compact-sess-1',
+    transcriptPath: t2,
+    prompt: '/compact 重点保留：第二轮进度',
+    initialNumSteps: 36,
+  }, env);
+  assert.deepEqual(outCmd2, {});
+
+  // Cycle 2 (2/2): append ~2470 bytes -> limit reached, switches back to recommending handoff (no /compact prompt)
+  const t3 = writeSizedTranscript(tmp, 'c3.jsonl', 2850 + 2470 + 2470, 50);
+  const out2 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'compact-sess-1',
+    transcriptPath: t3,
+    initialNumSteps: 50,
+  }, env);
+  assert.equal(out2.injectSteps.length, 1);
+  const msg2 = out2.injectSteps[0].systemMessage.systemMessage;
+  assert.match(msg2, /已压缩 2\/2/);
+  assert.match(msg2, /交接/);
+  assert.doesNotMatch(msg2, /\/compact 重点保留：/);
+
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('Compact detection via transcript shrink and JSONL compact_boundary marker', () => {
+  const tmp = makeTempDir('auto-handoff-detect-');
+  const stateDir = path.join(tmp, 'state');
+  const env = {
+    AUTO_HANDOFF_STATE_DIR: stateDir,
+    AUTO_HANDOFF_MAX_TOKENS: '1000',
+    AUTO_HANDOFF_MAX_COMPACTS: '2',
+    AUTO_HANDOFF_LANG: 'en',
+  };
+
+  // Start at 75% -> 0/2 alert
+  const tBig = writeSizedTranscript(tmp, 'big.jsonl', 2850, 20);
+  const out0 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'shrink-sess',
+    transcriptPath: tBig,
+  }, env);
+  assert.match(out0.injectSteps[0].systemMessage.systemMessage, /compacted 0\/2/);
+  assert.match(out0.injectSteps[0].systemMessage.systemMessage, /\/compact Keep focus on:/);
+
+  // Transcript shrinks from 2850 -> 500 bytes -> auto-detected as compact #1
+  const tSmall = writeSizedTranscript(tmp, 'small.jsonl', 500, 5);
+  const outShrink = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'shrink-sess',
+    transcriptPath: tSmall,
+  }, env);
+  assert.deepEqual(outShrink, {});
+
+  // Grows back to 75% -> now shows compacted 1/2
+  const out1 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'shrink-sess',
+    transcriptPath: tBig,
+  }, env);
+  assert.match(out1.injectSteps[0].systemMessage.systemMessage, /compacted 1\/2/);
+
+  // Transcript gets a compact_boundary marker -> auto-detected as compact #2
+  const tMarker = path.join(tmp, 'marker.jsonl');
+  fs.writeFileSync(
+    tMarker,
+    `${fs.readFileSync(tBig, 'utf8')}{"type":"system","subtype":"compact_boundary"}\n`,
+    'utf8'
+  );
+  const outMarker = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'shrink-sess',
+    transcriptPath: tMarker,
+  }, env);
+  assert.deepEqual(outMarker, {});
+
+  // Append more bytes past 70% -> now shows compacted 2/2 and recommends handoff
+  fs.appendFileSync(tMarker, `${'b'.repeat(2499)}\n`, 'utf8');
+  const out2 = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'shrink-sess',
+    transcriptPath: tMarker,
+  }, env);
+  const msg2 = out2.injectSteps[0].systemMessage.systemMessage;
+  assert.match(msg2, /compacted 2\/2/);
+  assert.match(msg2, /handoff/i);
+  assert.doesNotMatch(msg2, /\/compact Keep focus on:/);
+
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('maxCompacts=0 disables compact suggestions and recommends handoff directly', () => {
+  const tmp = makeTempDir('auto-handoff-zero-');
+  const stateDir = path.join(tmp, 'state');
+  const env = {
+    AUTO_HANDOFF_STATE_DIR: stateDir,
+    AUTO_HANDOFF_MAX_TOKENS: '1000',
+    AUTO_HANDOFF_MAX_COMPACTS: '0',
+    AUTO_HANDOFF_LANG: 'zh',
+  };
+
+  const tWarn = writeSizedTranscript(tmp, 'warn.jsonl', 2850, 20);
+  const out = runWaterline(['--host', 'antigravity'], {
+    conversationId: 'zero-sess',
+    transcriptPath: tWarn,
+  }, env);
+  const msg = out.injectSteps[0].systemMessage.systemMessage;
+  assert.match(msg, /交接/);
+  assert.doesNotMatch(msg, /已压缩/);
+  assert.doesNotMatch(msg, /\/compact/);
+
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
 test('Installer and uninstaller handle all 3 hosts cleanly without clobbering existing hooks', () => {
   const fakeHome = makeTempDir('auto-handoff-home-');
 

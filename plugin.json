@@ -1,7 +1,7 @@
 {
   "name": "auto-handoff",
   "displayName": "Auto Handoff",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Monitor conversation context waterline automatically and prepare a clean cross-agent HANDOFF.md + new-chat opener in one command.",
   "author": {
     "name": "briansvibe",

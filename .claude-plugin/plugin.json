@@ -1,6 +1,6 @@
 {
   "name": "auto-handoff",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Context waterline monitor and one-click session handoff for Claude Code, Antigravity, and Codex.",
   "author": {
     "name": "briansvibe"

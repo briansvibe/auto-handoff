@@ -1,6 +1,6 @@
 {
   "name": "auto-handoff",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Cross-agent context waterline monitor and one-click session handoff plugin for Antigravity, Claude Code, and Codex CLI.",
   "license": "MIT",
   "author": "briansvibe",
